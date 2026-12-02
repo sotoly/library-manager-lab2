@@ -39,3 +39,29 @@ STATUS_COLORS = {
     "reading": (COLORS["primary_soft"], COLORS["primary"]),
     "completed": (COLORS["success_soft"], COLORS["success"]),
 }
+
+
+def fit_and_center_dialog(dialog, owner, min_width: int, min_height: int) -> None:
+    """Автоматически подгоняет размер модального окна под контент с учётом Windows DPI и центрирует его."""
+    dialog.update_idletasks()
+    scaling_fn = getattr(dialog, "_get_window_scaling", None)
+    scaling = scaling_fn() if callable(scaling_fn) else 1.0
+    if not scaling or scaling <= 0:
+        scaling = 1.0
+
+    req_w = int(dialog.winfo_reqwidth() / scaling) + 16
+    req_h = int(dialog.winfo_reqheight() / scaling) + 22
+    width = max(min_width, req_w)
+    height = max(min_height, req_h)
+
+    owner.update_idletasks()
+    phys_w = int(width * scaling)
+    phys_h = int(height * scaling)
+    x = max(20, owner.winfo_rootx() + (owner.winfo_width() - phys_w) // 2)
+    y = max(20, owner.winfo_rooty() + (owner.winfo_height() - phys_h) // 2)
+
+    dialog.geometry(f"{width}x{height}+{x}+{y}")
+    dialog.minsize(width, height)
+    dialog.resizable(True, True)
+    dialog.lift()
+    dialog.focus_force()

@@ -19,7 +19,6 @@ class ChallengeView(ctk.CTkFrame):
         self.refresh()
 
     def _build_ui(self) -> None:
-        # Шапка
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=28, pady=(24, 14))
 
@@ -46,7 +45,6 @@ class ChallengeView(ctk.CTkFrame):
             command=self._export_infographic,
         ).pack(side="right")
 
-        # Панель управления годом и целью
         controls = ctk.CTkFrame(
             self,
             fg_color=COLORS["surface"],
@@ -93,6 +91,7 @@ class ChallengeView(ctk.CTkFrame):
             font=FONTS["body"],
         )
         self.goal_entry.pack(side="left", padx=(0, 10))
+        self.goal_entry.bind("<Return>", lambda _e: self._save_goal())
 
         ctk.CTkButton(
             c_row,
@@ -107,7 +106,6 @@ class ChallengeView(ctk.CTkFrame):
             command=self._save_goal,
         ).pack(side="left")
 
-        # Строка 4 KPI карточек
         kpi_row = ctk.CTkFrame(self, fg_color="transparent")
         kpi_row.pack(fill="x", padx=28, pady=(0, 12))
         for i in range(4):
@@ -118,7 +116,6 @@ class ChallengeView(ctk.CTkFrame):
         self.kpi_genre = self._make_kpi_card(kpi_row, 2, "Любимый жанр", "Нет данных")
         self.kpi_rating = self._make_kpi_card(kpi_row, 3, "Средняя оценка", "—")
 
-        # Карточка прогресса цели
         prog_card = ctk.CTkFrame(
             self,
             fg_color=COLORS["surface"],
@@ -133,7 +130,9 @@ class ChallengeView(ctk.CTkFrame):
 
         p_top = ctk.CTkFrame(p_inner, fg_color="transparent")
         p_top.pack(fill="x", pady=(0, 8))
-        self.progress_title = ctk.CTkLabel(p_top, text="Выполнение цели", font=FONTS["body_bold"], text_color=COLORS["text"])
+        self.progress_title = ctk.CTkLabel(
+            p_top, text="Выполнение цели", font=FONTS["body_bold"], text_color=COLORS["text"]
+        )
         self.progress_title.pack(side="left")
         self.progress_pct_label = ctk.CTkLabel(p_top, text="0%", font=FONTS["body_bold"], text_color=COLORS["primary"])
         self.progress_pct_label.pack(side="right")
@@ -148,7 +147,6 @@ class ChallengeView(ctk.CTkFrame):
         self.progress_bar.pack(fill="x")
         self.progress_bar.set(0.0)
 
-        # Контейнер под встроенные графики Matplotlib
         self.chart_card = ctk.CTkFrame(
             self,
             fg_color=COLORS["surface"],

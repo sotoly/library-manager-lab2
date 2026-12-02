@@ -18,6 +18,14 @@ class NotesService:
         unique_parts = list(dict.fromkeys(parts))
         return ", ".join(unique_parts)
 
+    @staticmethod
+    def _validate_page_number(page_number: Optional[int], total_pages: int) -> None:
+        if page_number is not None:
+            if isinstance(page_number, bool) or not isinstance(page_number, int) or page_number <= 0:
+                raise ValidationError("Номер страницы должен быть положительным целым числом.")
+            if page_number > total_pages:
+                raise ValidationError(f"В книге всего {total_pages} стр.")
+
     def add_note(
         self,
         user_id: int,
@@ -38,11 +46,7 @@ class NotesService:
         if book is None:
             raise NotFoundError("Выбранная книга не найдена.")
 
-        if page_number is not None:
-            if not isinstance(page_number, int) or page_number <= 0:
-                raise ValidationError("Номер страницы должен быть положительным числом.")
-            if page_number > book.total_pages:
-                raise ValidationError(f"В книге всего {book.total_pages} стр.")
+        self._validate_page_number(page_number, book.total_pages)
 
         clean_tags = self.normalize_tags(tags)
         created_at = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -55,6 +59,38 @@ class NotesService:
             tags=clean_tags,
             created_at=created_at,
         )
+
+    def update_note(
+        self,
+        user_id: int,
+        note_id: int,
+        content: str,
+        page_number: Optional[int] = None,
+        tags: str = "",
+    ) -> ReviewNote:
+        existing = self.note_repo.get_by_id(note_id)
+        if existing is None or existing.user_id != user_id:
+            raise NotFoundError("Запись не найдена.")
+
+        clean_content = content.strip()
+        if not clean_content:
+            raise ValidationError("Текст заметки или цитаты не может быть пустым.")
+
+        book = self.book_repo.get_by_id(existing.book_id)
+        if book is None:
+            raise NotFoundError("Связанная книга не найдена.")
+
+        self._validate_page_number(page_number, book.total_pages)
+
+        clean_tags = self.normalize_tags(tags)
+        self.note_repo.update(
+            note_id=note_id,
+            user_id=user_id,
+            content=clean_content,
+            page_number=page_number,
+            tags=clean_tags,
+        )
+        return self.note_repo.get_by_id(note_id)
 
     def list_notes(
         self,

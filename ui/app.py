@@ -37,6 +37,9 @@ class BookClubApp(ctk.CTk):
         self._show_auth_screen()
 
     def _clear_root(self) -> None:
+        if self._toast_after_id is not None:
+            self.after_cancel(self._toast_after_id)
+            self._toast_after_id = None
         for w in self.root_container.winfo_children():
             w.destroy()
 
@@ -99,7 +102,9 @@ class BookClubApp(ctk.CTk):
         bottom = ctk.CTkFrame(sidebar, fg_color="transparent")
         bottom.pack(side="bottom", fill="x", padx=14, pady=18)
 
-        user_pill = ctk.CTkFrame(bottom, fg_color="#F8FAFC", corner_radius=10, border_width=1, border_color=COLORS["border"])
+        user_pill = ctk.CTkFrame(
+            bottom, fg_color="#F8FAFC", corner_radius=10, border_width=1, border_color=COLORS["border"]
+        )
         user_pill.pack(fill="x", pady=(0, 10))
         ctk.CTkLabel(
             user_pill,
@@ -127,21 +132,21 @@ class BookClubApp(ctk.CTk):
         ).pack(fill="x")
 
         # Правая рабочая область
-        right_area = ctk.CTkFrame(self.root_container, fg_color=COLORS["bg"])
-        right_area.pack(side="right", fill="both", expand=True)
+        self.right_area = ctk.CTkFrame(self.root_container, fg_color=COLORS["bg"])
+        self.right_area.pack(side="right", fill="both", expand=True)
 
-        # Полоса системных уведомлений (Видимость статуса системы)
-        self.toast_frame = ctk.CTkFrame(right_area, fg_color="transparent", height=0)
-        self.toast_frame.pack(fill="x", padx=28, pady=(10, 0))
+        # Полоса системных уведомлений (показывается динамически без обрезки)
+        self.toast_frame = ctk.CTkFrame(self.right_area, fg_color="transparent")
         self.toast_label = ctk.CTkLabel(
             self.toast_frame,
             text="",
             font=FONTS["body_bold"],
             corner_radius=10,
-            height=34,
+            height=38,
         )
+        self.toast_label.pack(fill="x")
 
-        self.content_area = ctk.CTkFrame(right_area, fg_color=COLORS["bg"])
+        self.content_area = ctk.CTkFrame(self.right_area, fg_color=COLORS["bg"])
         self.content_area.pack(fill="both", expand=True)
 
     def show_view(self, view_name: str) -> None:
@@ -175,7 +180,7 @@ class BookClubApp(ctk.CTk):
         view.pack(fill="both", expand=True)
 
     def notify(self, message: str, error: bool = False) -> None:
-        if not hasattr(self, "toast_label"):
+        if not hasattr(self, "toast_frame") or not self.toast_frame.winfo_exists():
             return
         if self._toast_after_id is not None:
             self.after_cancel(self._toast_after_id)
@@ -184,13 +189,14 @@ class BookClubApp(ctk.CTk):
         bg = COLORS["danger_soft"] if error else COLORS["success_soft"]
         fg = COLORS["danger"] if error else COLORS["success"]
         self.toast_label.configure(text=f"   {message}   ", fg_color=bg, text_color=fg)
-        self.toast_label.pack(fill="x")
+        if not self.toast_frame.winfo_ismapped():
+            self.toast_frame.pack(fill="x", padx=28, pady=(12, 0), before=self.content_area)
         self._toast_after_id = self.after(4500, self._hide_toast)
 
     def _hide_toast(self) -> None:
         self._toast_after_id = None
-        if hasattr(self, "toast_label"):
-            self.toast_label.pack_forget()
+        if hasattr(self, "toast_frame") and self.toast_frame.winfo_exists():
+            self.toast_frame.pack_forget()
 
     def _handle_logout(self) -> None:
         if messagebox.askyesno("Выход", "Выйти из текущего аккаунта?"):

@@ -24,6 +24,15 @@ class ReadingService:
         self.session_repo = session_repo
 
     @staticmethod
+    def _format_date_ru(date_str: Optional[str], fallback: date) -> str:
+        if not date_str:
+            return fallback.strftime("%d.%m.%Y")
+        try:
+            return datetime.strptime(date_str, "%Y-%m-%d").strftime("%d.%m.%Y")
+        except ValueError:
+            return date_str
+
+    @staticmethod
     def calculate_avg_speed_from_sessions(sessions: list[ReadingSession]) -> float:
         """Чистая функция расчёта средней скорости чтения (страниц в активный день)."""
         if not sessions:
@@ -55,7 +64,7 @@ class ReadingService:
                 remaining_pages=0,
                 avg_pages_per_day=avg_pages_per_day,
                 estimated_days_left=0,
-                estimated_finish_date=user_book.finished_at or ref.strftime("%Y-%m-%d"),
+                estimated_finish_date=ReadingService._format_date_ru(user_book.finished_at, ref),
             )
 
         if avg_pages_per_day <= 0:
@@ -93,7 +102,6 @@ class ReadingService:
         book_sessions = self.session_repo.list_for_user_book(ub.id)
         speed = self.calculate_avg_speed_from_sessions(book_sessions)
         if speed <= 0:
-            # Если по конкретной книге ещё нет сессий — берём общую среднюю скорость пользователя
             speed = self.get_user_average_speed(user_id)
 
         return self.build_pace_report(ub, speed, reference_date=reference_date)
@@ -105,7 +113,7 @@ class ReadingService:
         pages_read: int,
         session_date: Optional[str] = None,
     ) -> ReadingPaceReport:
-        if not isinstance(pages_read, int) or pages_read <= 0:
+        if isinstance(pages_read, bool) or not isinstance(pages_read, int) or pages_read <= 0:
             raise ValidationError("Количество прочитанных страниц должно быть больше нуля.")
 
         ub = self.user_book_repo.get_by_user_and_book(user_id, book_id)

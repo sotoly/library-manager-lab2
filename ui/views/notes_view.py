@@ -3,7 +3,7 @@ import customtkinter as ctk
 
 from models.entities import Book, ReviewNote
 from services.exceptions import AppError
-from ui.theme import COLORS, FONTS
+from ui.theme import COLORS, FONTS, fit_and_center_dialog
 
 
 class NotesView(ctk.CTkFrame):
@@ -39,7 +39,6 @@ class NotesView(ctk.CTkFrame):
             command=self._open_add_note_dialog,
         ).pack(side="right")
 
-        # Панель фильтров и экспорта
         filter_card = ctk.CTkFrame(
             self,
             fg_color=COLORS["surface"],
@@ -189,7 +188,6 @@ class NotesView(ctk.CTkFrame):
         inner = ctk.CTkFrame(card, fg_color="transparent")
         inner.pack(fill="x", padx=20, pady=14)
 
-        # Шапка карточки
         top = ctk.CTkFrame(inner, fg_color="transparent")
         top.pack(fill="x")
 
@@ -227,17 +225,27 @@ class NotesView(ctk.CTkFrame):
             command=lambda n=note: self._confirm_delete(n),
         ).pack(side="right")
 
+        ctk.CTkButton(
+            top,
+            text="Изменить",
+            width=84,
+            height=28,
+            corner_radius=7,
+            fg_color="#F8FAFC",
+            border_width=1,
+            border_color=COLORS["border"],
+            hover_color="#F1F5F9",
+            text_color=COLORS["text"],
+            font=FONTS["caption"],
+            command=lambda n=note: self._open_edit_note_dialog(n),
+        ).pack(side="right", padx=(0, 8))
+
         ctk.CTkLabel(top, text=note.created_at, font=FONTS["caption"], text_color=COLORS["text_muted"]).pack(
             side="right", padx=(0, 12)
         )
 
-        # Текст цитаты/рецензии
         display_text = f"«{note.content}»" if is_quote else note.content
-        text_box = ctk.CTkFrame(
-            inner,
-            fg_color="#F8FAFC",
-            corner_radius=10,
-        )
+        text_box = ctk.CTkFrame(inner, fg_color="#F8FAFC", corner_radius=10)
         text_box.pack(fill="x", pady=(10, 8))
         ctk.CTkLabel(
             text_box,
@@ -249,7 +257,6 @@ class NotesView(ctk.CTkFrame):
             anchor="w",
         ).pack(fill="x", padx=14, pady=10)
 
-        # Теги
         if note.tags:
             tags_row = ctk.CTkFrame(inner, fg_color="transparent")
             tags_row.pack(anchor="w")
@@ -268,13 +275,11 @@ class NotesView(ctk.CTkFrame):
             self.app.notify("Сначала добавьте хотя бы одну книгу в каталог.", error=True)
             return
 
-        dialog = ctk.CTkToplevel(self)
+        owner = self.winfo_toplevel()
+        dialog = ctk.CTkToplevel(owner)
         dialog.title("Новая цитата или рецензия")
-        dialog.geometry("480x480")
-        dialog.resizable(False, False)
         dialog.configure(fg_color=COLORS["bg"])
-        dialog.transient(self.winfo_toplevel())
-        dialog.grab_set()
+        dialog.transient(owner)
 
         card = ctk.CTkFrame(
             dialog,
@@ -299,7 +304,8 @@ class NotesView(ctk.CTkFrame):
         ctk.CTkLabel(inner, text="Книга", font=FONTS["small"], text_color=COLORS["text"]).pack(anchor="w")
         ctk.CTkOptionMenu(
             inner,
-            height=34,
+            width=420,
+            height=36,
             corner_radius=8,
             fg_color="#F8FAFC",
             button_color=COLORS["border"],
@@ -308,7 +314,7 @@ class NotesView(ctk.CTkFrame):
             dropdown_text_color=COLORS["text"],
             variable=book_var,
             values=book_names,
-        ).pack(fill="x", pady=(2, 10))
+        ).pack(fill="x", pady=(3, 10))
 
         row_meta = ctk.CTkFrame(inner, fg_color="transparent")
         row_meta.pack(fill="x", pady=(0, 10))
@@ -319,7 +325,7 @@ class NotesView(ctk.CTkFrame):
         ctk.CTkLabel(left_m, text="Тип записи", font=FONTS["small"], text_color=COLORS["text"]).pack(anchor="w")
         ctk.CTkOptionMenu(
             left_m,
-            height=34,
+            height=36,
             corner_radius=8,
             fg_color="#F8FAFC",
             button_color=COLORS["border"],
@@ -328,7 +334,7 @@ class NotesView(ctk.CTkFrame):
             dropdown_text_color=COLORS["text"],
             variable=type_var,
             values=["Цитата", "Рецензия"],
-        ).pack(fill="x", pady=(2, 0))
+        ).pack(fill="x", pady=(3, 0))
 
         right_m = ctk.CTkFrame(row_meta, fg_color="transparent")
         right_m.pack(side="left", fill="x", expand=True)
@@ -337,21 +343,23 @@ class NotesView(ctk.CTkFrame):
         )
         page_entry = ctk.CTkEntry(
             right_m,
-            height=34,
+            height=36,
             corner_radius=8,
             border_color=COLORS["border"],
             fg_color="#FFFFFF",
             text_color=COLORS["text"],
             placeholder_text="Например, 142",
+            font=FONTS["body"],
         )
-        page_entry.pack(fill="x", pady=(2, 0))
+        page_entry.pack(fill="x", pady=(3, 0))
 
         ctk.CTkLabel(inner, text="Текст цитаты или рецензии", font=FONTS["small"], text_color=COLORS["text"]).pack(
             anchor="w"
         )
         content_box = ctk.CTkTextbox(
             inner,
-            height=115,
+            width=420,
+            height=120,
             corner_radius=8,
             border_width=1,
             border_color=COLORS["border"],
@@ -359,26 +367,31 @@ class NotesView(ctk.CTkFrame):
             text_color=COLORS["text"],
             font=FONTS["body"],
         )
-        content_box.pack(fill="x", pady=(2, 10))
+        content_box.pack(fill="x", pady=(3, 10))
 
         ctk.CTkLabel(inner, text="Теги (через запятую)", font=FONTS["small"], text_color=COLORS["text"]).pack(
             anchor="w"
         )
         tags_entry = ctk.CTkEntry(
             inner,
-            height=34,
+            height=36,
             corner_radius=8,
             border_color=COLORS["border"],
             fg_color="#FFFFFF",
             text_color=COLORS["text"],
             placeholder_text="философия, любимое, финал",
+            font=FONTS["body"],
         )
-        tags_entry.pack(fill="x", pady=(2, 6))
+        tags_entry.pack(fill="x", pady=(3, 6))
 
-        err_label = ctk.CTkLabel(inner, text="", font=FONTS["caption"], text_color=COLORS["danger"])
-        err_label.pack(anchor="w")
+        err_label = ctk.CTkLabel(inner, text="", font=FONTS["caption"], text_color=COLORS["danger"], wraplength=410)
+        err_label.pack(anchor="w", pady=(0, 4))
 
-        def save():
+        submitted = {"done": False}
+
+        def save(_event=None):
+            if submitted["done"]:
+                return "break"
             book = self.books_by_label[book_var.get()]
             entry_type = "quote" if type_var.get() == "Цитата" else "review"
             raw_page = page_entry.get().strip()
@@ -388,7 +401,7 @@ class NotesView(ctk.CTkFrame):
                     page_num = int(raw_page)
                 except ValueError:
                     err_label.configure(text="Номер страницы должен быть целым числом.")
-                    return
+                    return "break"
 
             try:
                 self.app.notes_service.add_note(
@@ -399,38 +412,214 @@ class NotesView(ctk.CTkFrame):
                     page_number=page_num,
                     tags=tags_entry.get(),
                 )
+                submitted["done"] = True
                 dialog.destroy()
                 self.app.notify("Запись успешно сохранена.")
                 self.refresh()
             except AppError as exc:
                 err_label.configure(text=str(exc))
+            return "break"
 
         btns = ctk.CTkFrame(inner, fg_color="transparent")
         btns.pack(fill="x", pady=(8, 0))
         ctk.CTkButton(
             btns,
             text="Отмена",
-            width=110,
-            height=36,
+            width=115,
+            height=38,
             corner_radius=8,
             fg_color="transparent",
             border_width=1,
             border_color=COLORS["border"],
             text_color=COLORS["text"],
             hover_color="#F1F5F9",
+            font=FONTS["body"],
             command=dialog.destroy,
         ).pack(side="left")
+
+        ctk.CTkLabel(
+            btns,
+            text="Ctrl+Enter — сохранить",
+            font=FONTS["caption"],
+            text_color=COLORS["text_muted"],
+        ).pack(side="left", padx=12)
+
         ctk.CTkButton(
             btns,
             text="Сохранить",
-            width=140,
-            height=36,
+            width=145,
+            height=38,
             corner_radius=8,
             fg_color=COLORS["primary"],
             hover_color=COLORS["primary_hover"],
             font=FONTS["body_bold"],
             command=save,
         ).pack(side="right")
+
+        page_entry.bind("<Return>", save)
+        tags_entry.bind("<Return>", save)
+        dialog.bind("<Control-Return>", save)
+        dialog.bind("<Escape>", lambda _e: dialog.destroy())
+        fit_and_center_dialog(dialog, owner, min_width=500, min_height=510)
+        dialog.grab_set()
+        dialog.after(80, content_box.focus_set)
+
+    def _open_edit_note_dialog(self, note: ReviewNote) -> None:
+        owner = self.winfo_toplevel()
+        dialog = ctk.CTkToplevel(owner)
+        dialog.title("Редактировать запись")
+        dialog.configure(fg_color=COLORS["bg"])
+        dialog.transient(owner)
+
+        card = ctk.CTkFrame(
+            dialog,
+            fg_color=COLORS["surface"],
+            corner_radius=14,
+            border_width=1,
+            border_color=COLORS["border"],
+        )
+        card.pack(fill="both", expand=True, padx=16, pady=16)
+
+        inner = ctk.CTkFrame(card, fg_color="transparent")
+        inner.pack(fill="both", expand=True, padx=22, pady=18)
+
+        label_type = "Цитата" if note.entry_type == "quote" else "Рецензия"
+        ctk.CTkLabel(
+            inner,
+            text=f"Редактирование: {label_type}",
+            font=FONTS["h2"],
+            text_color=COLORS["text"],
+        ).pack(anchor="w")
+        ctk.CTkLabel(
+            inner,
+            text=f"{note.book_title} — {note.book_author}",
+            font=FONTS["small"],
+            text_color=COLORS["text_muted"],
+        ).pack(anchor="w", pady=(2, 12))
+
+        ctk.CTkLabel(inner, text="Страница (необязательно)", font=FONTS["small"], text_color=COLORS["text"]).pack(
+            anchor="w"
+        )
+        page_entry = ctk.CTkEntry(
+            inner,
+            width=420,
+            height=36,
+            corner_radius=8,
+            border_color=COLORS["border"],
+            fg_color="#FFFFFF",
+            text_color=COLORS["text"],
+            font=FONTS["body"],
+        )
+        if note.page_number is not None:
+            page_entry.insert(0, str(note.page_number))
+        page_entry.pack(fill="x", pady=(3, 10))
+
+        ctk.CTkLabel(inner, text="Текст записи", font=FONTS["small"], text_color=COLORS["text"]).pack(anchor="w")
+        content_box = ctk.CTkTextbox(
+            inner,
+            width=420,
+            height=130,
+            corner_radius=8,
+            border_width=1,
+            border_color=COLORS["border"],
+            fg_color="#FFFFFF",
+            text_color=COLORS["text"],
+            font=FONTS["body"],
+        )
+        content_box.insert("1.0", note.content)
+        content_box.pack(fill="x", pady=(3, 10))
+
+        ctk.CTkLabel(inner, text="Теги (через запятую)", font=FONTS["small"], text_color=COLORS["text"]).pack(
+            anchor="w"
+        )
+        tags_entry = ctk.CTkEntry(
+            inner,
+            height=36,
+            corner_radius=8,
+            border_color=COLORS["border"],
+            fg_color="#FFFFFF",
+            text_color=COLORS["text"],
+            font=FONTS["body"],
+        )
+        tags_entry.insert(0, note.tags)
+        tags_entry.pack(fill="x", pady=(3, 6))
+
+        err_label = ctk.CTkLabel(inner, text="", font=FONTS["caption"], text_color=COLORS["danger"], wraplength=410)
+        err_label.pack(anchor="w", pady=(0, 4))
+
+        submitted = {"done": False}
+
+        def save(_event=None):
+            if submitted["done"]:
+                return "break"
+            raw_page = page_entry.get().strip()
+            page_num = None
+            if raw_page:
+                try:
+                    page_num = int(raw_page)
+                except ValueError:
+                    err_label.configure(text="Номер страницы должен быть целым числом.")
+                    return "break"
+
+            try:
+                self.app.notes_service.update_note(
+                    user_id=self.app.current_user.id,
+                    note_id=note.id,
+                    content=content_box.get("1.0", "end"),
+                    page_number=page_num,
+                    tags=tags_entry.get(),
+                )
+                submitted["done"] = True
+                dialog.destroy()
+                self.app.notify("Запись обновлена.")
+                self.refresh()
+            except AppError as exc:
+                err_label.configure(text=str(exc))
+            return "break"
+
+        btns = ctk.CTkFrame(inner, fg_color="transparent")
+        btns.pack(fill="x", pady=(8, 0))
+        ctk.CTkButton(
+            btns,
+            text="Отмена",
+            width=115,
+            height=38,
+            corner_radius=8,
+            fg_color="transparent",
+            border_width=1,
+            border_color=COLORS["border"],
+            text_color=COLORS["text"],
+            hover_color="#F1F5F9",
+            font=FONTS["body"],
+            command=dialog.destroy,
+        ).pack(side="left")
+
+        ctk.CTkLabel(
+            btns,
+            text="Ctrl+Enter — сохранить",
+            font=FONTS["caption"],
+            text_color=COLORS["text_muted"],
+        ).pack(side="left", padx=12)
+
+        ctk.CTkButton(
+            btns,
+            text="Сохранить",
+            width=145,
+            height=38,
+            corner_radius=8,
+            fg_color=COLORS["primary"],
+            hover_color=COLORS["primary_hover"],
+            font=FONTS["body_bold"],
+            command=save,
+        ).pack(side="right")
+
+        page_entry.bind("<Return>", save)
+        tags_entry.bind("<Return>", save)
+        dialog.bind("<Control-Return>", save)
+        dialog.bind("<Escape>", lambda _e: dialog.destroy())
+        fit_and_center_dialog(dialog, owner, min_width=500, min_height=470)
+        dialog.grab_set()
+        dialog.after(80, content_box.focus_set)
 
     def _export_selected_book(self) -> None:
         book = self._selected_book()

@@ -74,6 +74,22 @@ class BookRepository:
             ).fetchone()
             return Book(**dict(row)) if row else None
 
+    def find_by_title_and_author(self, title: str, author: str) -> Optional[Book]:
+        with self.db.connect() as conn:
+            row = conn.execute(
+                """
+                SELECT b.*,
+                       COALESCE(ROUND(AVG(ub.rating), 2), 0.0) AS avg_rating,
+                       COUNT(ub.rating) AS ratings_count
+                FROM books b
+                LEFT JOIN user_books ub ON b.id = ub.book_id
+                WHERE py_lower(b.title) = py_lower(?) AND py_lower(b.author) = py_lower(?)
+                GROUP BY b.id
+                """,
+                (title.strip(), author.strip()),
+            ).fetchone()
+            return Book(**dict(row)) if row else None
+
     def delete(self, book_id: int) -> None:
         with self.db.connect() as conn:
             conn.execute("DELETE FROM books WHERE id = ?", (book_id,))

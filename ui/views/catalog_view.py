@@ -2,7 +2,7 @@ import customtkinter as ctk
 
 from models.entities import Book
 from services.exceptions import AppError
-from ui.theme import COLORS, FONTS, STATUS_COLORS, STATUS_LABELS
+from ui.theme import COLORS, FONTS, STATUS_COLORS, STATUS_LABELS, fit_and_center_dialog
 
 
 class CatalogView(ctk.CTkFrame):
@@ -13,7 +13,6 @@ class CatalogView(ctk.CTkFrame):
         self.refresh()
 
     def _build_ui(self) -> None:
-        # Шапка
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=28, pady=(24, 14))
 
@@ -38,7 +37,6 @@ class CatalogView(ctk.CTkFrame):
             command=self._open_add_book_dialog,
         ).pack(side="right")
 
-        # Панель фильтров
         filter_card = ctk.CTkFrame(
             self,
             fg_color=COLORS["surface"],
@@ -159,7 +157,6 @@ class CatalogView(ctk.CTkFrame):
             command=self._apply_filters,
         ).pack(side="right")
 
-        # Список книг
         self.list_frame = ctk.CTkScrollableFrame(self, fg_color="transparent")
         self.list_frame.pack(fill="both", expand=True, padx=24, pady=(0, 20))
 
@@ -236,7 +233,6 @@ class CatalogView(ctk.CTkFrame):
         body = ctk.CTkFrame(card, fg_color="transparent")
         body.pack(fill="x", padx=18, pady=14)
 
-        # Левая часть: инфо о книге
         info = ctk.CTkFrame(body, fg_color="transparent")
         info.pack(side="left", fill="both", expand=True)
 
@@ -244,18 +240,15 @@ class CatalogView(ctk.CTkFrame):
         title_row.pack(anchor="w")
         ctk.CTkLabel(title_row, text=book.title, font=FONTS["h2"], text_color=COLORS["text"]).pack(side="left")
 
-        # Бейдж жанра
-        genre_pill = ctk.CTkLabel(
+        ctk.CTkLabel(
             title_row,
             text=f"  {book.genre}  ",
             font=FONTS["caption"],
             fg_color="#F1F5F9",
             text_color=COLORS["text_muted"],
             corner_radius=6,
-        )
-        genre_pill.pack(side="left", padx=(10, 0))
+        ).pack(side="left", padx=(10, 0))
 
-        # Бейдж статуса на полке пользователя
         if book.user_status:
             bg_c, fg_c = STATUS_COLORS[book.user_status]
             ctk.CTkLabel(
@@ -273,7 +266,6 @@ class CatalogView(ctk.CTkFrame):
             anchor="w", pady=(4, 0)
         )
 
-        # Правая часть: кнопки действий
         actions = ctk.CTkFrame(body, fg_color="transparent")
         actions.pack(side="right")
 
@@ -329,13 +321,11 @@ class CatalogView(ctk.CTkFrame):
             self.app.notify(str(exc), error=True)
 
     def _open_add_book_dialog(self) -> None:
-        dialog = ctk.CTkToplevel(self)
+        owner = self.winfo_toplevel()
+        dialog = ctk.CTkToplevel(owner)
         dialog.title("Добавить книгу в каталог")
-        dialog.geometry("420x430")
-        dialog.resizable(False, False)
         dialog.configure(fg_color=COLORS["bg"])
-        dialog.transient(self.winfo_toplevel())
-        dialog.grab_set()
+        dialog.transient(owner)
 
         card = ctk.CTkFrame(
             dialog,
@@ -344,7 +334,7 @@ class CatalogView(ctk.CTkFrame):
             border_width=1,
             border_color=COLORS["border"],
         )
-        card.pack(fill="both", expand=True, padx=18, pady=18)
+        card.pack(fill="both", expand=True, padx=16, pady=16)
 
         inner = ctk.CTkFrame(card, fg_color="transparent")
         inner.pack(fill="both", expand=True, padx=22, pady=18)
@@ -353,7 +343,7 @@ class CatalogView(ctk.CTkFrame):
             anchor="w", pady=(0, 12)
         )
 
-        entries = {}
+        entries: dict[str, ctk.CTkEntry] = {}
         fields = [
             ("title", "Название", "Например, Три товарища"),
             ("author", "Автор", "Например, Эрих Мария Ремарк"),
@@ -362,9 +352,10 @@ class CatalogView(ctk.CTkFrame):
         ]
         for key, label, placeholder in fields:
             ctk.CTkLabel(inner, text=label, font=FONTS["small"], text_color=COLORS["text"]).pack(anchor="w")
-            e = ctk.CTkEntry(
+            entry = ctk.CTkEntry(
                 inner,
-                height=34,
+                width=360,
+                height=36,
                 corner_radius=8,
                 border_color=COLORS["border"],
                 fg_color="#FFFFFF",
@@ -372,13 +363,17 @@ class CatalogView(ctk.CTkFrame):
                 placeholder_text=placeholder,
                 font=FONTS["body"],
             )
-            e.pack(fill="x", pady=(2, 10))
-            entries[key] = e
+            entry.pack(fill="x", pady=(3, 10))
+            entries[key] = entry
 
-        err_label = ctk.CTkLabel(inner, text="", font=FONTS["caption"], text_color=COLORS["danger"])
-        err_label.pack(anchor="w")
+        err_label = ctk.CTkLabel(inner, text="", font=FONTS["caption"], text_color=COLORS["danger"], wraplength=350)
+        err_label.pack(anchor="w", pady=(0, 6))
 
-        def save():
+        submitted = {"done": False}
+
+        def save(_event=None):
+            if submitted["done"]:
+                return
             raw_pages = entries["pages"].get().strip()
             try:
                 pages_int = int(raw_pages)
@@ -394,6 +389,7 @@ class CatalogView(ctk.CTkFrame):
                     total_pages=pages_int,
                     added_by=self.app.current_user.id,
                 )
+                submitted["done"] = True
                 dialog.destroy()
                 self.app.notify(f"Книга «{book.title}» добавлена в общий каталог.")
                 self.refresh()
@@ -401,29 +397,36 @@ class CatalogView(ctk.CTkFrame):
                 err_label.configure(text=str(exc))
 
         btns = ctk.CTkFrame(inner, fg_color="transparent")
-        btns.pack(fill="x", pady=(10, 0))
+        btns.pack(fill="x", pady=(8, 0))
         ctk.CTkButton(
             btns,
             text="Отмена",
-            width=110,
-            height=36,
+            width=115,
+            height=38,
             corner_radius=8,
             fg_color="transparent",
             border_width=1,
             border_color=COLORS["border"],
             text_color=COLORS["text"],
             hover_color="#F1F5F9",
+            font=FONTS["body"],
             command=dialog.destroy,
         ).pack(side="left")
 
         ctk.CTkButton(
             btns,
             text="Сохранить",
-            width=140,
-            height=36,
+            width=145,
+            height=38,
             corner_radius=8,
             fg_color=COLORS["primary"],
             hover_color=COLORS["primary_hover"],
             font=FONTS["body_bold"],
             command=save,
         ).pack(side="right")
+
+        dialog.bind("<Return>", save)
+        dialog.bind("<Escape>", lambda _e: dialog.destroy())
+        fit_and_center_dialog(dialog, owner, min_width=440, min_height=450)
+        dialog.grab_set()
+        dialog.after(80, entries["title"].focus_set)

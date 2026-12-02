@@ -4,7 +4,7 @@ import customtkinter as ctk
 
 from models.entities import UserBook
 from services.exceptions import AppError
-from ui.theme import COLORS, FONTS, STATUS_COLORS, STATUS_LABELS
+from ui.theme import COLORS, FONTS, STATUS_COLORS, STATUS_LABELS, fit_and_center_dialog
 
 
 class ShelfView(ctk.CTkFrame):
@@ -34,7 +34,7 @@ class ShelfView(ctk.CTkFrame):
 
         self.speed_badge = ctk.CTkLabel(
             header,
-            text="  Средний темп: 0 стр/день  ",
+            text="  Средний темп: 0.0 стр/день  ",
             font=FONTS["body_bold"],
             fg_color=COLORS["primary_soft"],
             text_color=COLORS["primary"],
@@ -43,7 +43,6 @@ class ShelfView(ctk.CTkFrame):
         )
         self.speed_badge.pack(side="right")
 
-        # Вкладки фильтра статуса
         tabs = ctk.CTkFrame(self, fg_color="transparent")
         tabs.pack(fill="x", padx=28, pady=(0, 12))
 
@@ -135,7 +134,6 @@ class ShelfView(ctk.CTkFrame):
         inner = ctk.CTkFrame(card, fg_color="transparent")
         inner.pack(fill="x", padx=20, pady=16)
 
-        # Верхняя строка: название + статус + оценка + кнопки
         top = ctk.CTkFrame(inner, fg_color="transparent")
         top.pack(fill="x")
 
@@ -173,7 +171,6 @@ class ShelfView(ctk.CTkFrame):
             text_color=COLORS["text_muted"],
         ).pack(anchor="w", pady=(2, 0))
 
-        # Кнопки справа
         actions = ctk.CTkFrame(top, fg_color="transparent")
         actions.pack(side="right")
 
@@ -218,7 +215,6 @@ class ShelfView(ctk.CTkFrame):
             command=lambda item=ub: self._confirm_delete(item),
         ).pack(side="left")
 
-        # Прогресс-бар
         prog_row = ctk.CTkFrame(inner, fg_color="transparent")
         prog_row.pack(fill="x", pady=(12, 4))
 
@@ -239,9 +235,8 @@ class ShelfView(ctk.CTkFrame):
             text_color=COLORS["text"],
         ).pack(side="right")
 
-        # Инфо-строка прогноза темпа чтения
         if ub.status == "completed":
-            pace_text = f"Книга завершена ({ub.finished_at or 'дата не указана'})."
+            pace_text = f"Книга завершена ({report.estimated_finish_date or 'дата не указана'})."
         elif report.estimated_finish_date is not None:
             pace_text = (
                 f"Темп: {report.avg_pages_per_day:.1f} стр/день   •   "
@@ -257,13 +252,11 @@ class ShelfView(ctk.CTkFrame):
         ctk.CTkLabel(inner, text=pace_text, font=FONTS["small"], text_color=COLORS["text_muted"]).pack(anchor="w")
 
     def _open_log_dialog(self, ub: UserBook) -> None:
-        dialog = ctk.CTkToplevel(self)
+        owner = self.winfo_toplevel()
+        dialog = ctk.CTkToplevel(owner)
         dialog.title("Зафиксировать чтение")
-        dialog.geometry("400x310")
-        dialog.resizable(False, False)
         dialog.configure(fg_color=COLORS["bg"])
-        dialog.transient(self.winfo_toplevel())
-        dialog.grab_set()
+        dialog.transient(owner)
 
         card = ctk.CTkFrame(
             dialog,
@@ -275,47 +268,55 @@ class ShelfView(ctk.CTkFrame):
         card.pack(fill="both", expand=True, padx=16, pady=16)
 
         inner = ctk.CTkFrame(card, fg_color="transparent")
-        inner.pack(fill="both", expand=True, padx=20, pady=16)
+        inner.pack(fill="both", expand=True, padx=22, pady=18)
 
-        ctk.CTkLabel(inner, text=ub.title, font=FONTS["h2"], text_color=COLORS["text"], wraplength=320).pack(anchor="w")
+        ctk.CTkLabel(inner, text=ub.title, font=FONTS["h2"], text_color=COLORS["text"], wraplength=350).pack(anchor="w")
         remaining = ub.total_pages - ub.current_page
         ctk.CTkLabel(
             inner,
             text=f"Текущая страница: {ub.current_page} из {ub.total_pages} (осталось {remaining} стр.)",
             font=FONTS["small"],
             text_color=COLORS["text_muted"],
-        ).pack(anchor="w", pady=(2, 14))
+        ).pack(anchor="w", pady=(3, 14))
 
-        ctk.CTkLabel(inner, text="Сколько страниц прочитано сейчас?", font=FONTS["small"], text_color=COLORS["text"]).pack(
-            anchor="w"
-        )
+        ctk.CTkLabel(
+            inner, text="Сколько страниц прочитано сейчас?", font=FONTS["small"], text_color=COLORS["text"]
+        ).pack(anchor="w")
         pages_entry = ctk.CTkEntry(
             inner,
-            height=36,
+            width=350,
+            height=38,
             corner_radius=8,
             border_color=COLORS["border"],
             fg_color="#FFFFFF",
             text_color=COLORS["text"],
             placeholder_text=f"От 1 до {remaining}",
+            font=FONTS["body"],
         )
-        pages_entry.pack(fill="x", pady=(4, 10))
+        pages_entry.pack(fill="x", pady=(4, 12))
 
         ctk.CTkLabel(inner, text="Дата (ГГГГ-ММ-ДД)", font=FONTS["small"], text_color=COLORS["text"]).pack(anchor="w")
         date_entry = ctk.CTkEntry(
             inner,
-            height=36,
+            width=350,
+            height=38,
             corner_radius=8,
             border_color=COLORS["border"],
             fg_color="#FFFFFF",
             text_color=COLORS["text"],
+            font=FONTS["body"],
         )
         date_entry.insert(0, date.today().isoformat())
         date_entry.pack(fill="x", pady=(4, 8))
 
-        err_label = ctk.CTkLabel(inner, text="", font=FONTS["caption"], text_color=COLORS["danger"], wraplength=320)
-        err_label.pack(anchor="w")
+        err_label = ctk.CTkLabel(inner, text="", font=FONTS["caption"], text_color=COLORS["danger"], wraplength=350)
+        err_label.pack(anchor="w", pady=(0, 6))
 
-        def save():
+        submitted = {"done": False}
+
+        def save(_event=None):
+            if submitted["done"]:
+                return
             try:
                 pages = int(pages_entry.get().strip())
             except ValueError:
@@ -328,6 +329,7 @@ class ShelfView(ctk.CTkFrame):
                     pages_read=pages,
                     session_date=date_entry.get().strip(),
                 )
+                submitted["done"] = True
                 dialog.destroy()
                 if report.user_book.status == "completed":
                     self.app.notify(f"Поздравляем! Книга «{ub.title}» полностью прочитана!")
@@ -344,21 +346,22 @@ class ShelfView(ctk.CTkFrame):
         ctk.CTkButton(
             btns,
             text="Отмена",
-            width=100,
-            height=36,
+            width=110,
+            height=38,
             corner_radius=8,
             fg_color="transparent",
             border_width=1,
             border_color=COLORS["border"],
             text_color=COLORS["text"],
             hover_color="#F1F5F9",
+            font=FONTS["body"],
             command=dialog.destroy,
         ).pack(side="left")
         ctk.CTkButton(
             btns,
             text="Сохранить",
-            width=130,
-            height=36,
+            width=140,
+            height=38,
             corner_radius=8,
             fg_color=COLORS["primary"],
             hover_color=COLORS["primary_hover"],
@@ -366,14 +369,18 @@ class ShelfView(ctk.CTkFrame):
             command=save,
         ).pack(side="right")
 
-    def _open_edit_dialog(self, ub: UserBook) -> None:
-        dialog = ctk.CTkToplevel(self)
-        dialog.title("Статус и оценка книги")
-        dialog.geometry("380x290")
-        dialog.resizable(False, False)
-        dialog.configure(fg_color=COLORS["bg"])
-        dialog.transient(self.winfo_toplevel())
+        dialog.bind("<Return>", save)
+        dialog.bind("<Escape>", lambda _e: dialog.destroy())
+        fit_and_center_dialog(dialog, owner, min_width=430, min_height=340)
         dialog.grab_set()
+        dialog.after(80, pages_entry.focus_set)
+
+    def _open_edit_dialog(self, ub: UserBook) -> None:
+        owner = self.winfo_toplevel()
+        dialog = ctk.CTkToplevel(owner)
+        dialog.title("Статус и оценка книги")
+        dialog.configure(fg_color=COLORS["bg"])
+        dialog.transient(owner)
 
         card = ctk.CTkFrame(
             dialog,
@@ -385,10 +392,10 @@ class ShelfView(ctk.CTkFrame):
         card.pack(fill="both", expand=True, padx=16, pady=16)
 
         inner = ctk.CTkFrame(card, fg_color="transparent")
-        inner.pack(fill="both", expand=True, padx=20, pady=16)
+        inner.pack(fill="both", expand=True, padx=22, pady=18)
 
-        ctk.CTkLabel(inner, text=ub.title, font=FONTS["h2"], text_color=COLORS["text"], wraplength=300).pack(
-            anchor="w", pady=(0, 12)
+        ctk.CTkLabel(inner, text=ub.title, font=FONTS["h2"], text_color=COLORS["text"], wraplength=340).pack(
+            anchor="w", pady=(0, 14)
         )
 
         reverse_status = {v: k for k, v in STATUS_LABELS.items()}
@@ -396,7 +403,8 @@ class ShelfView(ctk.CTkFrame):
         ctk.CTkLabel(inner, text="Статус чтения", font=FONTS["small"], text_color=COLORS["text"]).pack(anchor="w")
         ctk.CTkOptionMenu(
             inner,
-            height=36,
+            width=340,
+            height=38,
             corner_radius=8,
             fg_color="#F8FAFC",
             button_color=COLORS["border"],
@@ -405,15 +413,16 @@ class ShelfView(ctk.CTkFrame):
             dropdown_text_color=COLORS["text"],
             variable=status_var,
             values=list(STATUS_LABELS.values()),
-        ).pack(fill="x", pady=(4, 12))
+        ).pack(fill="x", pady=(4, 14))
 
         rating_var = ctk.StringVar(value=str(ub.rating) if ub.rating else "Без оценки")
-        ctk.CTkLabel(inner, text="Ваша оценка (влияет на рейтинг клуба)", font=FONTS["small"], text_color=COLORS["text"]).pack(
-            anchor="w"
-        )
+        ctk.CTkLabel(
+            inner, text="Ваша оценка (влияет на рейтинг клуба)", font=FONTS["small"], text_color=COLORS["text"]
+        ).pack(anchor="w")
         ctk.CTkOptionMenu(
             inner,
-            height=36,
+            width=340,
+            height=38,
             corner_radius=8,
             fg_color="#F8FAFC",
             button_color=COLORS["border"],
@@ -422,9 +431,13 @@ class ShelfView(ctk.CTkFrame):
             dropdown_text_color=COLORS["text"],
             variable=rating_var,
             values=["Без оценки", "1", "2", "3", "4", "5"],
-        ).pack(fill="x", pady=(4, 16))
+        ).pack(fill="x", pady=(4, 18))
 
-        def save():
+        submitted = {"done": False}
+
+        def save(_event=None):
+            if submitted["done"]:
+                return
             new_status = reverse_status[status_var.get()]
             raw_r = rating_var.get()
             new_rating = int(raw_r) if raw_r.isdigit() else None
@@ -435,6 +448,7 @@ class ShelfView(ctk.CTkFrame):
                     status=new_status,
                     rating=new_rating,
                 )
+                submitted["done"] = True
                 dialog.destroy()
                 self.app.notify(f"Обновлено: «{ub.title}».")
                 self.refresh()
@@ -442,31 +456,37 @@ class ShelfView(ctk.CTkFrame):
                 self.app.notify(str(exc), error=True)
 
         btns = ctk.CTkFrame(inner, fg_color="transparent")
-        btns.pack(fill="x")
+        btns.pack(fill="x", pady=(4, 0))
         ctk.CTkButton(
             btns,
             text="Отмена",
-            width=100,
-            height=36,
+            width=110,
+            height=38,
             corner_radius=8,
             fg_color="transparent",
             border_width=1,
             border_color=COLORS["border"],
             text_color=COLORS["text"],
             hover_color="#F1F5F9",
+            font=FONTS["body"],
             command=dialog.destroy,
         ).pack(side="left")
         ctk.CTkButton(
             btns,
             text="Сохранить",
-            width=130,
-            height=36,
+            width=140,
+            height=38,
             corner_radius=8,
             fg_color=COLORS["primary"],
             hover_color=COLORS["primary_hover"],
             font=FONTS["body_bold"],
             command=save,
         ).pack(side="right")
+
+        dialog.bind("<Return>", save)
+        dialog.bind("<Escape>", lambda _e: dialog.destroy())
+        fit_and_center_dialog(dialog, owner, min_width=410, min_height=310)
+        dialog.grab_set()
 
     def _confirm_delete(self, ub: UserBook) -> None:
         ok = messagebox.askyesno(

@@ -1,11 +1,12 @@
 from datetime import date, datetime
-from typing import Optional
+from typing import Any, Optional
 
 from database.repositories import BookRepository, UserBookRepository
 from models.entities import Book, UserBook
-from services.exceptions import NotFoundError, ValidationError
+from services.exceptions import ConflictError, NotFoundError, ValidationError
 
 VALID_STATUSES = ("planned", "reading", "completed")
+_UNSET: Any = object()
 
 
 class CatalogService:
@@ -26,8 +27,11 @@ class CatalogService:
             raise ValidationError("Укажите автора книги.")
         if not clean_genre:
             raise ValidationError("Укажите жанр книги.")
-        if not isinstance(total_pages, int) or total_pages <= 0:
+        if isinstance(total_pages, bool) or not isinstance(total_pages, int) or total_pages <= 0:
             raise ValidationError("Количество страниц должно быть положительным целым числом.")
+
+        if self.book_repo.find_by_title_and_author(clean_title, clean_author) is not None:
+            raise ConflictError("Книга с таким названием и автором уже есть в каталоге.")
 
         created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         return self.book_repo.create(clean_title, clean_author, clean_genre, total_pages, added_by, created_at)
@@ -60,12 +64,14 @@ class CatalogService:
         user_id: int,
         book_id: int,
         status: str = "planned",
-        rating: Optional[int] = None,
+        rating: Any = _UNSET,
     ) -> UserBook:
         if status not in VALID_STATUSES:
             raise ValidationError("Недопустимый статус книги.")
-        if rating is not None and (rating < 1 or rating > 5):
-            raise ValidationError("Оценка должна быть от 1 до 5.")
+
+        if rating is not _UNSET and rating is not None:
+            if isinstance(rating, bool) or not isinstance(rating, int) or rating < 1 or rating > 5:
+                raise ValidationError("Оценка должна быть целым числом от 1 до 5.")
 
         book = self.book_repo.get_by_id(book_id)
         if book is None:
@@ -77,18 +83,25 @@ class CatalogService:
         current_page = existing.current_page if existing else 0
         started_at = existing.started_at if existing else None
         finished_at = existing.finished_at if existing else None
-        final_rating = rating if rating is not None else (existing.rating if existing else None)
+        final_rating = (existing.rating if existing else None) if rating is _UNSET else rating
 
-        if status == "reading" and not started_at:
-            started_at = today_str
-        if status == "completed":
+        if status == "planned":
+            current_page = 0
+            started_at = None
+            finished_at = None
+        elif status == "reading":
+            if (existing and existing.status == "completed") or current_page >= book.total_pages:
+                current_page = 0
+                started_at = today_str
+            elif not started_at:
+                started_at = today_str
+            finished_at = None
+        elif status == "completed":
             current_page = book.total_pages
             if not started_at:
                 started_at = today_str
             if not finished_at:
                 finished_at = today_str
-        elif status != "completed":
-            finished_at = None
 
         return self.user_book_repo.upsert_shelf_book(
             user_id=user_id,
