@@ -1,7 +1,26 @@
 import customtkinter as ctk
+from PIL import Image, ImageDraw
 
 from services.exceptions import AppError
 from ui.theme import COLORS, FONTS
+
+
+def _make_eye_icon(opened: bool, color: str) -> ctk.CTkImage:
+    """Рисует аккуратную векторную иконку глаза (обычный / перечёркнутый) без проблем Tcl/Emoji."""
+    size = 64
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+
+    # Внешний контур глаза и зрачок
+    draw.ellipse((6, 17, 58, 47), outline=color, width=5)
+    draw.ellipse((24, 24, 40, 40), fill=color)
+
+    if not opened:
+        draw.line((12, 52, 52, 12), fill=color, width=5)
+
+    resample = getattr(Image, "Resampling", Image).LANCZOS
+    small = img.resize((20, 20), resample)
+    return ctk.CTkImage(light_image=small, dark_image=small, size=(20, 20))
 
 
 class AuthView(ctk.CTkFrame):
@@ -10,6 +29,11 @@ class AuthView(ctk.CTkFrame):
         self.auth_service = auth_service
         self.on_login_success = on_login_success
         self.is_register_mode = False
+        self._show_password = False
+        self._show_confirm = False
+
+        self._icon_eye_show = _make_eye_icon(opened=True, color=COLORS["text_muted"])
+        self._icon_eye_hide = _make_eye_icon(opened=False, color=COLORS["primary"])
 
         self._build_ui()
 
@@ -17,13 +41,11 @@ class AuthView(ctk.CTkFrame):
         container = ctk.CTkFrame(self, fg_color="transparent")
         container.place(relx=0.5, rely=0.48, anchor="center")
 
-        # Логотип сверху
         logo_row = ctk.CTkFrame(container, fg_color="transparent")
         logo_row.pack(pady=(0, 22))
         ctk.CTkLabel(logo_row, text="Book", font=("Segoe UI", 26, "bold"), text_color=COLORS["text"]).pack(side="left")
         ctk.CTkLabel(logo_row, text="Club", font=("Segoe UI", 26, "bold"), text_color=COLORS["primary"]).pack(side="left")
 
-        # Белая карточка
         self.card = ctk.CTkFrame(
             container,
             width=400,
@@ -63,11 +85,14 @@ class AuthView(ctk.CTkFrame):
         )
         self.login_entry.pack(pady=(4, 12))
 
-        # Пароль
+        # Пароль + глазик
         ctk.CTkLabel(inner, text="Пароль", font=FONTS["body_bold"], text_color=COLORS["text"]).pack(anchor="w")
+        self.password_row = ctk.CTkFrame(inner, fg_color="transparent", width=336)
+        self.password_row.pack(pady=(4, 12))
+
         self.password_entry = ctk.CTkEntry(
-            inner,
-            width=336,
+            self.password_row,
+            width=288,
             height=40,
             corner_radius=10,
             border_color=COLORS["border"],
@@ -77,16 +102,35 @@ class AuthView(ctk.CTkFrame):
             show="•",
             font=FONTS["body"],
         )
-        self.password_entry.pack(pady=(4, 12))
+        self.password_entry.pack(side="left", padx=(0, 6))
 
-        # Повтор пароля (только для регистрации)
+        self.pw_eye_btn = ctk.CTkButton(
+            self.password_row,
+            text="",
+            image=self._icon_eye_show,
+            width=42,
+            height=40,
+            corner_radius=10,
+            fg_color="#F8FAFC",
+            hover_color=COLORS["primary_soft"],
+            border_width=1,
+            border_color=COLORS["border"],
+            command=self._toggle_password_visibility,
+        )
+        self.pw_eye_btn.pack(side="left")
+
+        # Повтор пароля + глазик (только для регистрации)
         self.confirm_frame = ctk.CTkFrame(inner, fg_color="transparent")
         ctk.CTkLabel(
             self.confirm_frame, text="Повторите пароль", font=FONTS["body_bold"], text_color=COLORS["text"]
         ).pack(anchor="w")
+
+        confirm_row = ctk.CTkFrame(self.confirm_frame, fg_color="transparent", width=336)
+        confirm_row.pack(pady=(4, 12))
+
         self.confirm_entry = ctk.CTkEntry(
-            self.confirm_frame,
-            width=336,
+            confirm_row,
+            width=288,
             height=40,
             corner_radius=10,
             border_color=COLORS["border"],
@@ -96,9 +140,23 @@ class AuthView(ctk.CTkFrame):
             show="•",
             font=FONTS["body"],
         )
-        self.confirm_entry.pack(pady=(4, 12))
+        self.confirm_entry.pack(side="left", padx=(0, 6))
 
-        # Блок сообщений (ошибка / успех)
+        self.confirm_eye_btn = ctk.CTkButton(
+            confirm_row,
+            text="",
+            image=self._icon_eye_show,
+            width=42,
+            height=40,
+            corner_radius=10,
+            fg_color="#F8FAFC",
+            hover_color=COLORS["primary_soft"],
+            border_width=1,
+            border_color=COLORS["border"],
+            command=self._toggle_confirm_visibility,
+        )
+        self.confirm_eye_btn.pack(side="left")
+
         self.status_label = ctk.CTkLabel(
             inner,
             text="",
@@ -109,7 +167,6 @@ class AuthView(ctk.CTkFrame):
         )
         self.status_label.pack(anchor="w", pady=(0, 8))
 
-        # Основная кнопка
         self.submit_btn = ctk.CTkButton(
             inner,
             text="Войти",
@@ -123,7 +180,6 @@ class AuthView(ctk.CTkFrame):
         )
         self.submit_btn.pack(pady=(4, 12))
 
-        # Переключение режима
         self.switch_btn = ctk.CTkButton(
             inner,
             text="Зарегистрироваться",
@@ -135,21 +191,45 @@ class AuthView(ctk.CTkFrame):
         )
         self.switch_btn.pack()
 
-        # Enter для быстрой отправки
         self.login_entry.bind("<Return>", lambda _e: self._handle_submit())
         self.password_entry.bind("<Return>", lambda _e: self._handle_submit())
         self.confirm_entry.bind("<Return>", lambda _e: self._handle_submit())
+
+    def _toggle_password_visibility(self) -> None:
+        self._show_password = not self._show_password
+        self.password_entry.configure(show="" if self._show_password else "•")
+        self.pw_eye_btn.configure(
+            image=self._icon_eye_hide if self._show_password else self._icon_eye_show,
+            fg_color=COLORS["primary_soft"] if self._show_password else "#F8FAFC",
+        )
+
+    def _toggle_confirm_visibility(self) -> None:
+        self._show_confirm = not self._show_confirm
+        self.confirm_entry.configure(show="" if self._show_confirm else "•")
+        self.confirm_eye_btn.configure(
+            image=self._icon_eye_hide if self._show_confirm else self._icon_eye_show,
+            fg_color=COLORS["primary_soft"] if self._show_confirm else "#F8FAFC",
+        )
+
+    def _reset_password_visibility(self) -> None:
+        self._show_password = False
+        self._show_confirm = False
+        self.password_entry.configure(show="•")
+        self.confirm_entry.configure(show="•")
+        self.pw_eye_btn.configure(image=self._icon_eye_show, fg_color="#F8FAFC")
+        self.confirm_eye_btn.configure(image=self._icon_eye_show, fg_color="#F8FAFC")
 
     def _toggle_mode(self) -> None:
         self.is_register_mode = not self.is_register_mode
         self.status_label.configure(text="")
         self.password_entry.delete(0, "end")
         self.confirm_entry.delete(0, "end")
+        self._reset_password_visibility()
 
         if self.is_register_mode:
             self.title_label.configure(text="Регистрация")
             self.subtitle_label.configure(text="Создайте аккаунт, чтобы вести библиотеку и челлендж")
-            self.confirm_frame.pack(after=self.password_entry, fill="x")
+            self.confirm_frame.pack(after=self.password_row, fill="x")
             self.submit_btn.configure(text="Создать аккаунт")
             self.switch_btn.configure(text="Уже есть аккаунт? Войти")
         else:
